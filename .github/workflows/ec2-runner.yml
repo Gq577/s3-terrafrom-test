@@ -1,0 +1,58 @@
+name: Terraform Deploy & Write File
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.0
+
+      - name: Terraform Init
+        working-directory: terraform
+        run: terraform init
+
+      - name: Terraform Apply
+        working-directory: terraform
+        run: terraform apply -auto-approve
+
+      - name: Get EC2 Public IP
+        id: tf_output
+        working-directory: terraform
+        run: echo "ec2_ip=$(terraform output -raw public_ip)" >> $GITHUB_OUTPUT
+
+      - name: Configure SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+      - name: Wait for SSH and Create File
+        env:
+          EC2_IP: ${{ steps.tf_output.outputs.ec2_ip }}
+          EC2_USER: ubuntu
+        run: |
+          for i in {1..15}; do
+            if ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i ~/.ssh/id_rsa ${EC2_USER}@${EC2_IP} "echo 'SSH Ready'"; then
+              break
+            fi
+            echo "Waiting for EC2 SSH ($i/15)..."
+            sleep 10
+          done
+
+          ssh -o StrictHostKeyChecking=no -i ~/.ssh/id_rsa ${EC2_USER}@${EC2_IP} "echo 'hello from gitactions' > ~/hello.txt && cat ~/hello.txt"
