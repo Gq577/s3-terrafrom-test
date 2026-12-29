@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <div>
+    <button id="signIn">Sign In</button>
+    <button id="signOut">Log out</button>
+</div>
+
+<script type="module">
+    import { userManager, signOutRedirect } from "./main.js";
+
+    document.getElementById("signIn").addEventListener("click", async () => {
+        await userManager.signinRedirect();
+    });
+
+    document.getElementById("signOut").addEventListener("click", async () => {
+        await signOutRedirect();
+    });
+</script>
+</body>
+</html>
